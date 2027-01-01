@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OvisKo — Local Korean OCR</title>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #64748b;
+    --line: #e2e8f0; --blue: #2563eb; --blue-bg: #eff6ff; --green: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 22px; background: var(--card); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .pill {
+    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+    background: var(--blue-bg); color: var(--blue); border: 1px solid #bfdbfe;
+  }
+  .pill.ok { background: #f0fdf4; color: var(--green); border-color: #bbf7d0; }
+  .pill.err { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+  main { max-width: 1380px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .dropzone {
+    background: var(--card); border: 2px dashed #cbd5e1; border-radius: 14px;
+    padding: 24px 20px; min-height: 112px; display: flex; flex-direction: column; justify-content: center;
+    text-align: center; cursor: pointer; transition: all 0.15s ease;
+  }
+  .dropzone.drag { border-color: var(--blue); background: var(--blue-bg); }
+  .dropzone h2 { margin: 0 0 6px; font-size: 16px; line-height: 1.35; }
+  .dropzone p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+  #langBtn { min-width: 44px; text-align: center; }
+  #mdBtn { min-width: 142px; text-align: center; }
+  [data-i18n="localBadge"] { min-width: 152px; text-align: center; }
+  #importantBox { min-height: 64px; display: flex; align-items: center; }
+  #prevBtn, #nextBtn { min-width: 78px; text-align: center; }
+  #runAllBtn { min-width: 126px; text-align: center; }
+  #btnRendered { min-width: 88px; text-align: center; }
+  #btnRaw { min-width: 122px; text-align: center; }
+  [data-i18n="copyMdBtn"] { min-width: 124px; text-align: center; }
+  [data-i18n="copyTblBtn"] { min-width: 144px; text-align: center; }
+  [data-i18n="exportBtn"] { min-width: 96px; text-align: center; }
+  #mdToggleBtn { min-width: 214px; text-align: center; }
+  [data-i18n="mdCopyBtn"] { min-width: 152px; text-align: center; }
+  button { white-space: nowrap; }
+  .toolbar {
+    display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
+  }
+  .toolbar.show { display: flex; }
+  .btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  button {
+    font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  button:hover { background: #f1f5f9; }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  button.primary:hover { background: #1d4ed8; }
+  button.active { background: var(--blue-bg); color: var(--blue); border-color: #93c5fd; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .grid { display: none; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .grid.show { display: grid; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .pane {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    display: flex; flex-direction: column; min-height: 520px;
+  }
+  .pane-hd {
+    padding: 10px 14px; border-bottom: 1px solid var(--line); background: #f8fafc;
+    display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600;
+  }
+  .preview-wrap { padding: 14px; display: flex; justify-content: center; align-items: flex-start; overflow: auto; max-height: 75vh; }
+  .preview-wrap img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+  .out-wrap { padding: 16px; overflow: auto; max-height: 75vh; font-size: 14px; line-height: 1.65; }
+  .out-wrap.raw { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
+  .out-wrap table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 12.5px; }
+  .out-wrap th, .out-wrap td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; }
+  .out-wrap th { background: #f1f5f9; font-weight: 600; }
+  .meta { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #cbd5e1; border-top-color: var(--blue); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img src="data:image/png;base64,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" alt="OvisKo" style="width:28px;height:28px;border-radius:7px;display:block;" />
+    <h1>OvisKo</h1>
+    <span class="pill" data-i18n="localBadge">0.86B · 100% Local</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <button id="langBtn" onclick="toggleLang()" style="font-size:12px;padding:5px 10px;">KO</button>
+    <button id="mdBtn" onclick="toggleMarkItDownPanel()" data-i18n="mdSetupBtn" style="font-size:12px;padding:5px 10px;">MarkItDown Setup</button>
+    <span class="pill" id="statusPill">Connecting…</span>
+  </div>
+</header>
+
+<section id="mdPanel" style="display:none;max-width:1380px;margin:12px auto 0;padding:14px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <div>
+      <strong style="font-size:14px;" data-i18n="mdTitle">Microsoft MarkItDown Integration</strong>
+      <div class="meta" id="mdStatusText">Connect MarkItDown to this local OvisOCR3-Ko backend (100% offline).</div>
+    </div>
+    <div class="btn-group">
+      <button class="primary" id="mdToggleBtn" onclick="enableMarkItDown(true)" data-i18n="mdEnableBtn">Set as MarkItDown Backend</button>
+      <button onclick="copyMdSnippet()" data-i18n="mdCopyBtn">Copy Python Snippet</button>
+    </div>
+  </div>
+  <div class="meta" style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;background:#f8fafc;padding:8px 10px;border-radius:8px;border:1px solid var(--line);" id="mdEndpointBox">
+    OpenAI-compatible endpoint: http://127.0.0.1:7861/v1 &nbsp;·&nbsp; CLI: markitdown --use-plugins scan.pdf
+  </div>
+</section>
+
+<main>
+  <div class="dropzone" id="dropzone">
+    <h2 data-i18n="dropTitle">Drop a PDF or image here — or press Cmd/Ctrl+V to paste a screenshot</h2>
+    <p data-i18n="dropSub">Supports multi-page PDF, PNG, JPG, WebP · Korean + English Markdown, HTML tables &amp; LaTeX · Runs completely offline</p>
+    <input type="file" id="fileInput" accept=".pdf,image/*" hidden />
+  </div>
+
+  <div id="importantBox" style="font-size:12.5px;color:var(--muted);line-height:1.55;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:10px;">
+    <span><strong style="color:var(--ink);">Important:</strong> All OCR runs 100% locally on your device—documents are never sent to external servers (model weights are downloaded once from Hugging Face Hub on first launch). OCR results—especially on complex tables, low-contrast scans, or cursive handwriting—may contain inaccuracies; please verify outputs before legal, medical, financial, or official use.</span>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <div class="btn-group">
+      <button id="prevBtn" onclick="goPage(-1)" data-i18n="prevBtn">← Prev</button>
+      <span class="meta" id="pageLabel">Page 1 / 1</span>
+      <button id="nextBtn" onclick="goPage(1)" data-i18n="nextBtn">Next →</button>
+      <button class="primary" id="runAllBtn" onclick="runAllPages()" data-i18n="runAllBtn">OCR All Pages</button>
+    </div>
+    <div class="btn-group">
+      <button id="btnRendered" class="active" onclick="setView('rendered')" data-i18n="renderedBtn">Rendered</button>
+      <button id="btnRaw" onclick="setView('raw')" data-i18n="rawBtn">Raw Markdown</button>
+      <button onclick="copyMd()" data-i18n="copyMdBtn">Copy Markdown</button>
+      <button onclick="copyTableTsv()" data-i18n="copyTblBtn">Copy Table (Excel)</button>
+      <button onclick="downloadMd()" data-i18n="exportBtn">Export .md</button>
+    </div>
+  </div>
+
+  <div class="grid" id="grid">
+    <div class="pane">
+      <div class="pane-hd">
+        <span id="fileNameLabel" data-i18n="origPane">Original Page</span>
+        <span class="meta" id="imgMeta"></span>
+      </div>
+      <div class="preview-wrap"><img id="previewImg" alt="Document preview" /></div>
+    </div>
+    <div class="pane">
+      <div class="pane-hd">
+        <span data-i18n="outPane">Extracted Markdown</span>
+        <span class="meta" id="ocrMeta">Ready</span>
+      </div>
+      <div class="out-wrap" id="outWrap"></div>
+    </div>
+  </div>
+</main>
+
+<div id="aboutModal" onclick="if(event.target===this)toggleAboutModal(false)" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:50;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;border:1px solid var(--line);border-radius:14px;max-width:560px;width:100%;padding:22px 24px;box-shadow:0 20px 50px rgba(15,23,42,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <strong style="font-size:16px;" data-i18n="aboutTitle">About OvisKo</strong>
+      <button onclick="toggleAboutModal(false)" data-i18n="closeBtn" style="padding:4px 10px;font-size:12px;">Close</button>
+    </div>
+    <div id="aboutBody" style="font-size:13px;color:var(--muted);line-height:1.65;">
+      <p style="margin:0 0 10px;">
+        <strong style="color:var(--ink);">Credits:</strong> Powered by <a href="https://huggingface.co/avinist/OvisOCR3-Ko" target="_blank" style="color:var(--blue);text-decoration:none;">OvisOCR3-Ko</a> (0.86B single-pass Korean OCR, Apache 2.0), fine-tuned from <a href="https://huggingface.co/ATH-MaaS/OvisOCR3" target="_blank" style="color:var(--blue);text-decoration:none;">ATH-MaaS/OvisOCR3</a> and evaluated on <a href="https://huggingface.co/datasets/schift-io/koocr-bench-v2" target="_blank" style="color:var(--blue);text-decoration:none;">KoOCR-Bench v2</a> (Korean handwriting training data derived from AI-Hub). Local inference via <a href="https://github.com/ggml-org/llama.cpp" target="_blank" style="color:var(--blue);text-decoration:none;">llama.cpp</a>; desktop app built with Tauri.
+      </p>
+      <p style="margin:0;">
+        <strong style="color:var(--ink);">License &amp; Warranty:</strong> Released under the Apache 2.0 License, provided on an &ldquo;AS IS&rdquo; basis without warranties or conditions of any kind.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = window.__OVISOCR_API_BASE__ || "";
+
+const IS_TAURI = Boolean(window.__TAURI__?.core?.invoke);
+if (IS_TAURI) {
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (url, opts) => {
+    const s = String(url);
+    if (s.endsWith("/api/health")) {
+      const st = await window.__TAURI__.core.invoke("get_status");
+      return new Response(JSON.stringify({ status: st.status === "ready" ? "ok" : st.status, quant: st.quant }), { status: 200 });
+    }
+    if (s.endsWith("/api/render-pdf")) {
+      const body = JSON.parse(opts.body);
+      try {
+        let pdfjsLib;
+        try {
+          pdfjsLib = await import("./vendor/pdf.min.mjs");
+          pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.mjs", window.location.href).href;
+        } catch {
+          pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.min.mjs");
+          try {
+            const wRes = await origFetch("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.worker.min.mjs");
+            const wBlob = new Blob([await wRes.text()], { type: "text/javascript" });
+            pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(wBlob);
+          } catch {}
+        }
+        const bin = Uint8Array.from(atob(body.pdf_b64), c => c.charCodeAt(0));
+        const pdf = await pdfjsLib.getDocument({ data: bin }).promise;
+        const outPages = [];
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const vp = page.getViewport({ scale: 2.0 });
+          const canvas = document.createElement("canvas");
+          canvas.width = vp.width; canvas.height = vp.height;
+          await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+          outPages.push({ page: p, image_b64: canvas.toDataURL("image/png").split(",")[1] });
+        }
+        return new Response(JSON.stringify({ status: "ok", pages: outPages }), { status: 200 });
+      } catch (e) {
+        return new Response(JSON.stringify({ status: "error", error: "PDF render failed: " + String(e) }), { status: 500 });
+      }
+    }
+    if (s.endsWith("/api/ocr")) {
+      const body = JSON.parse(opts.body);
+      try {
+        const res = await window.__TAURI__.core.invoke("ocr_image", { imageB64: body.image_b64, mime: body.mime || "image/png" });
+        return new Response(JSON.stringify({ status: "ok", markdown: res.markdown, elapsed_s: res.elapsed_s }), { status: 200 });
+      } catch (e) {
+        return new Response(JSON.stringify({ status: "error", error: String(e) }), { status: 500 });
+      }
+    }
+    return origFetch(url, opts);
+  };
+  if (window.__TAURI__?.event?.listen) {
+    window.__TAURI__.event.listen("open-about", () => toggleAboutModal(true));
+    window.__TAURI__.event.listen("download-progress", (ev) => {
+      const p = ev.payload;
+      const pct = p.total ? Math.round((p.downloaded / p.total) * 100) : 0;
+      const pill = document.getElementById("statusPill");
+      pill.textContent = `Downloading ${p.file} (${pct}%)…`;
+      pill.className = "pill";
+    });
+    window.__TAURI__.event.listen("backend-status", (ev) => {
+      applyBackendStatus(ev.payload);
+    });
+  }
+}
+
+function applyBackendStatus(st) {
+  const pill = document.getElementById("statusPill");
+  const status = st?.status || "";
+  const quant = st?.quant || "Q8_0";
+  if (status === "ok" || status === "ready") {
+    pill.textContent = `Ready · ${quant} · Local`;
+    pill.className = "pill ok";
+  } else if (status.startsWith("error:")) {
+    pill.textContent = status.slice(6);
+    pill.className = "pill err";
+  } else if (status === "downloading") {
+    pill.textContent = "Downloading weights…";
+    pill.className = "pill";
+  } else if (status === "starting" || status === "idle") {
+    pill.textContent = "Starting local server…";
+    pill.className = "pill";
+  } else {
+    pill.textContent = status || "Connecting…";
+    pill.className = "pill";
+  }
+}
+
+let pages = []; // [{page, image_b64, markdown, elapsed_s, busy}]
+let curIdx = 0;
+let curFileName = "document";
+let viewMode = "rendered";
+
+async function checkHealth() {
+  const pill = document.getElementById("statusPill");
+  try {
+    const r = await fetch(`${API_BASE}/api/health`);
+    const j = await r.json();
+    applyBackendStatus(j);
+  } catch {
+    pill.textContent = "Server offline";
+    pill.className = "pill err";
+  }
+}
+checkHealth();
+
+const dz = document.getElementById("dropzone");
+const fi = document.getElementById("fileInput");
+dz.addEventListener("click", () => fi.click());
+window.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+window.addEventListener("dragleave", e => { if (!e.relatedTarget) dz.classList.remove("drag"); });
+window.addEventListener("drop", e => {
+  e.preventDefault(); dz.classList.remove("drag");
+  if (e.dataTransfer?.files?.length) handleFile(e.dataTransfer.files[0]);
+});
+fi.addEventListener("change", () => { if (fi.files.length) handleFile(fi.files[0]); });
+
+document.addEventListener("paste", e => {
+  for (const item of (e.clipboardData?.items || [])) {
+    if (item.type.startsWith("image/")) {
+      handleFile(item.getAsFile(), "clipboard.png");
+      break;
+    }
+  }
+});
+
+// Optional Tauri global screenshot-hotkey hook
+if (window.__TAURI__?.event?.listen) {
+  window.__TAURI__.event.listen("ocr-screenshot-captured", async (event) => {
+    const b64 = event.payload?.image_b64;
+    if (!b64) return;
+    curFileName = "screenshot";
+    document.getElementById("fileNameLabel").textContent = "screenshot.png";
+    pages = [{ page: 1, image_b64: b64, mime: "image/png", previewUrl: b64ToBlobUrl(b64, "image/png"), markdown: "", elapsed_s: null, busy: false }];
+    curIdx = 0;
+    showWorkspace();
+    renderCurrent();
+    await runOcrPage(0);
+    if (pages[0].markdown) {
+      try { await writeClipboard(pages[0].markdown); } catch {}
+    }
+  });
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function b64ToBlobUrl(b64, mime = "image/png") {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([arr], { type: mime }));
+}
+
+async function handleFile(file, overrideName) {
+  curFileName = (overrideName || file.name || "document").replace(/\.[^.]+$/, "");
+  document.getElementById("fileNameLabel").textContent = overrideName || file.name || "Document";
+  const b64 = await fileToBase64(file);
+
+  if ((file.type === "application/pdf") || (file.name || "").toLowerCase().endsWith(".pdf")) {
+    showWorkspace();
+    document.getElementById("ocrMeta").innerHTML = '<span class="spinner"></span>Rendering PDF pages…';
+    const resp = await fetch(`${API_BASE}/api/render-pdf`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pdf_b64: b64, dpi: 180 })
+    });
+    const j = await resp.json();
+    if (j.status !== "ok") {
+      document.getElementById("ocrMeta").textContent = `Error: ${j.error}`;
+      return;
+    }
+    pages = j.pages.map(p => ({ page: p.page, image_b64: p.image_b64, mime: "image/png", previewUrl: b64ToBlobUrl(p.image_b64, "image/png"), markdown: "", elapsed_s: null, busy: false }));
+  } else {
+    const guessMime = file.type || (/\.jpe?g$/i.test(file.name || "") ? "image/jpeg" : (/\.webp$/i.test(file.name || "") ? "image/webp" : "image/png"));
+    pages = [{ page: 1, image_b64: b64, mime: guessMime, previewUrl: URL.createObjectURL(file), markdown: "", elapsed_s: null, busy: false }];
+  }
+  curIdx = 0;
+  showWorkspace();
+  renderCurrent();
+  await runOcrPage(0);
+}
+
+function showWorkspace() {
+  document.getElementById("toolbar").classList.add("show");
+  document.getElementById("grid").classList.add("show");
+}
+
+function goPage(delta) {
+  if (!pages.length) return;
+  curIdx = (curIdx + delta + pages.length) % pages.length;
+  renderCurrent();
+  if (!pages[curIdx].markdown && !pages[curIdx].busy) runOcrPage(curIdx);
+}
+
+async function runOcrPage(idx) {
+  const p = pages[idx];
+  if (!p || p.busy) return;
+  p.busy = true;
+  if (idx === curIdx) renderCurrent();
+  try {
+    const resp = await fetch(`${API_BASE}/api/ocr`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_b64: p.image_b64, mime: p.mime || "image/png" })
+    });
+    const j = await resp.json();
+    if (j.status === "ok") {
+      p.markdown = j.markdown;
+      p.elapsed_s = j.elapsed_s;
+    } else {
+      p.markdown = `Error: ${j.error}`;
+    }
+  } catch (e) {
+    p.markdown = `Error: ${e.message}`;
+  } finally {
+    p.busy = false;
+    if (idx === curIdx) renderCurrent();
+  }
+}
+
+async function runAllPages() {
+  const btn = document.getElementById("runAllBtn");
+  btn.disabled = true;
+  for (let i = 0; i < pages.length; i++) {
+    if (!pages[i].markdown) {
+      curIdx = i;
+      renderCurrent();
+      await runOcrPage(i);
+    }
+  }
+  btn.disabled = false;
+}
+
+function setView(mode) {
+  viewMode = mode;
+  document.getElementById("btnRendered").classList.toggle("active", mode === "rendered");
+  document.getElementById("btnRaw").classList.toggle("active", mode === "raw");
+  renderCurrent();
+}
+
+function renderMarkdown(md) {
+  const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  return (md || "").split(/(<table[\s\S]*?<\/table>)/gi).map(part => {
+    if (/^<table/i.test(part)) return part;
+    return esc(part)
+      .replace(/^### (.+)$/gm, "<h3>$1</h3>")
+      .replace(/^## (.+)$/gm, "<h2>$1</h2>")
+      .replace(/^# (.+)$/gm, "<h1>$1</h1>")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n/g, "<br/>");
+  }).join("");
+}
+
+function renderCurrent() {
+  const p = pages[curIdx];
+  if (!p) return;
+  document.getElementById("pageLabel").textContent = `Page ${p.page} / ${pages.length}`;
+  document.getElementById("prevBtn").disabled = pages.length <= 1;
+  document.getElementById("nextBtn").disabled = pages.length <= 1;
+  document.getElementById("previewImg").src = p.previewUrl || b64ToBlobUrl(p.image_b64, p.mime || "image/png");
+  const out = document.getElementById("outWrap");
+  const meta = document.getElementById("ocrMeta");
+  if (p.busy) {
+    meta.innerHTML = '<span class="spinner"></span>Running OvisOCR3-Ko…';
+    out.className = "out-wrap";
+    out.innerHTML = '<span class="meta">Extracting Korean text, tables &amp; layout…</span>';
+    return;
+  }
+  meta.textContent = p.elapsed_s != null ? `Done in ${p.elapsed_s.toFixed(2)}s` : "Ready";
+  if (viewMode === "raw") {
+    out.className = "out-wrap raw";
+    out.textContent = p.markdown || "";
+  } else {
+    out.className = "out-wrap";
+    out.innerHTML = renderMarkdown(p.markdown || "");
+  }
+}
+
+const I18N = {
+  en: {
+    langSwitch: "KO",
+    localBadge: "0.86B · 100% Local",
+    mdSetupBtn: "MarkItDown Setup",
+    mdTitle: "Microsoft MarkItDown Integration",
+    mdEnableBtn: "Set as MarkItDown Backend",
+    mdCopyBtn: "Copy Python Snippet",
+    dropTitle: "Drop a PDF or image here — or press Cmd/Ctrl+V to paste a screenshot",
+    dropSub: "Supports multi-page PDF, PNG, JPG, WebP · Korean + English Markdown, HTML tables & LaTeX · Runs completely offline",
+    prevBtn: "← Prev",
+    nextBtn: "Next →",
+    runAllBtn: "OCR All Pages",
+    renderedBtn: "Rendered",
+    rawBtn: "Raw Markdown",
+    copyMdBtn: "Copy Markdown",
+    copyTblBtn: "Copy Table (Excel)",
+    exportBtn: "Export .md",
+    origPane: "Original Page",
+    outPane: "Extracted Markdown",
+    aboutTitle: "About OvisKo",
+    closeBtn: "Close",
+    importantHtml: '<strong style="color:var(--ink);">Important:</strong> All OCR runs 100% locally on your device—documents are never sent to external servers (model weights are downloaded once from Hugging Face Hub on first launch). OCR results—especially on complex tables, low-contrast scans, or cursive handwriting—may contain inaccuracies; please verify outputs before legal, medical, financial, or official use.',
+    aboutHtml: '<p style="margin:0 0 10px;"><strong style="color:var(--ink);">Credits:</strong> Powered by <a href="https://huggingface.co/avinist/OvisOCR3-Ko" target="_blank" style="color:var(--blue);text-decoration:none;">OvisOCR3-Ko</a> (0.86B single-pass Korean OCR, Apache 2.0), fine-tuned from <a href="https://huggingface.co/ATH-MaaS/OvisOCR3" target="_blank" style="color:var(--blue);text-decoration:none;">ATH-MaaS/OvisOCR3</a> and evaluated on <a href="https://huggingface.co/datasets/schift-io/koocr-bench-v2" target="_blank" style="color:var(--blue);text-decoration:none;">KoOCR-Bench v2</a> (Korean handwriting training data derived from AI-Hub). Local inference via <a href="https://github.com/ggml-org/llama.cpp" target="_blank" style="color:var(--blue);text-decoration:none;">llama.cpp</a>; desktop app built with Tauri.</p><p style="margin:0;"><strong style="color:var(--ink);">License &amp; Warranty:</strong> Released under the Apache 2.0 License, provided on an &ldquo;AS IS&rdquo; basis without warranties or conditions of any kind.</p>',
+  },
+  ko: {
+    langSwitch: "EN",
+    localBadge: "0.86B · 100% 로컬 실행",
+    mdSetupBtn: "MarkItDown 설정",
+    mdTitle: "Microsoft MarkItDown 연동",
+    mdEnableBtn: "MarkItDown 백엔드로 등록",
+    mdCopyBtn: "Python 코드 복사",
+    dropTitle: "PDF 또는 이미지를 여기에 놓거나 Cmd/Ctrl+V로 스크린샷을 붙여넣으세요",
+    dropSub: "다중 페이지 PDF, PNG, JPG, WebP 지원 · 한국어/영어 마크다운, HTML 표 및 LaTeX 수식 · 완전 오프라인 실행",
+    prevBtn: "← 이전",
+    nextBtn: "다음 →",
+    runAllBtn: "전체 페이지 OCR",
+    renderedBtn: "미리보기",
+    rawBtn: "원본 마크다운",
+    copyMdBtn: "마크다운 복사",
+    copyTblBtn: "표 복사 (엑셀)",
+    exportBtn: ".md 저장",
+    origPane: "원본 페이지",
+    outPane: "추출된 마크다운",
+    aboutTitle: "OvisKo 정보",
+    closeBtn: "닫기",
+    importantHtml: '<strong style="color:var(--ink);">안내:</strong> 모든 OCR 처리는 사용자의 기기에서 100% 로컬로 실행되며 문서가 외부 서버로 전송되지 않습니다(최초 실행 시에만 Hugging Face Hub에서 모델 가중치를 다운로드합니다). 복잡한 표, 저화질 스캔, 흘려 쓴 손글씨에서는 오인식이 발생할 수 있으므로 법률·의료·금융·공식 용도로 사용하기 전 결과를 반드시 확인하세요.',
+    aboutHtml: '<p style="margin:0 0 10px;"><strong style="color:var(--ink);">크레딧:</strong> <a href="https://huggingface.co/avinist/OvisOCR3-Ko" target="_blank" style="color:var(--blue);text-decoration:none;">OvisOCR3-Ko</a>(0.86B 단일 패스 한국어 OCR, Apache 2.0) 기반이며 <a href="https://huggingface.co/ATH-MaaS/OvisOCR3" target="_blank" style="color:var(--blue);text-decoration:none;">ATH-MaaS/OvisOCR3</a>에서 파인튜닝하고 <a href="https://huggingface.co/datasets/schift-io/koocr-bench-v2" target="_blank" style="color:var(--blue);text-decoration:none;">KoOCR-Bench v2</a>로 평가했습니다(한국어 손글씨 학습 데이터는 AI-Hub 기반). 로컬 추론은 <a href="https://github.com/ggml-org/llama.cpp" target="_blank" style="color:var(--blue);text-decoration:none;">llama.cpp</a>, 데스크톱 앱은 Tauri로 제작되었습니다.</p><p style="margin:0;"><strong style="color:var(--ink);">라이선스 및 보증:</strong> Apache 2.0 라이선스로 배포되며 어떠한 명시적·묵시적 보증 없이 &ldquo;있는 그대로(AS IS)&rdquo; 제공됩니다.</p>',
+  }
+};
+let curLang = localStorage.getItem("ovisocr_lang") || ((navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en");
+function applyLang() {
+  const t = I18N[curLang] || I18N.en;
+  document.documentElement.lang = curLang;
+  document.getElementById("langBtn").textContent = t.langSwitch;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n");
+    if (t[k]) el.textContent = t[k];
+  });
+  document.getElementById("importantBox").innerHTML = `<span>${t.importantHtml}</span>`;
+  document.getElementById("aboutBody").innerHTML = t.aboutHtml;
+}
+function toggleLang() {
+  curLang = curLang === "ko" ? "en" : "ko";
+  localStorage.setItem("ovisocr_lang", curLang);
+  applyLang();
+}
+applyLang();
+
+function toggleAboutModal(show) {
+  document.getElementById("aboutModal").style.display = show ? "flex" : "none";
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") toggleAboutModal(false); });
+
+async function toggleMarkItDownPanel() {
+  const el = document.getElementById("mdPanel");
+  const show = el.style.display === "none";
+  el.style.display = show ? "block" : "none";
+  if (show) await refreshMarkItDownStatus();
+}
+
+let mdEndpoint = "http://127.0.0.1:7861/v1";
+async function refreshMarkItDownStatus() {
+  if (!window.__TAURI__?.core?.invoke) {
+    mdEndpoint = `${location.origin}/v1`;
+    document.getElementById("mdEndpointBox").textContent = `OpenAI-compatible endpoint: ${mdEndpoint}  ·  CLI: markitdown --use-plugins scan.pdf`;
+    document.getElementById("mdToggleBtn").style.display = "none";
+    return;
+  }
+  const st = await window.__TAURI__.core.invoke("get_markitdown_status");
+  mdEndpoint = st.endpoint;
+  document.getElementById("mdStatusText").textContent = st.detail;
+  document.getElementById("mdEndpointBox").textContent = `OpenAI-compatible endpoint: ${st.endpoint}  ·  CLI: markitdown --use-plugins scan.pdf`;
+  const btn = document.getElementById("mdToggleBtn");
+  btn.textContent = st.configured ? "MarkItDown Backend Enabled ✓" : "Set as MarkItDown Backend";
+  btn.onclick = () => enableMarkItDown(!st.configured);
+}
+
+async function enableMarkItDown(enable) {
+  const btn = document.getElementById("mdToggleBtn");
+  btn.disabled = true;
+  btn.textContent = enable ? "Configuring…" : "Disabling…";
+  try {
+    const st = await window.__TAURI__.core.invoke("setup_markitdown", { enable });
+    document.getElementById("mdStatusText").textContent = st.detail;
+    btn.textContent = st.configured ? "MarkItDown Backend Enabled ✓" : "Set as MarkItDown Backend";
+    btn.onclick = () => enableMarkItDown(!st.configured);
+  } catch (e) {
+    document.getElementById("mdStatusText").textContent = `Error: ${e}`;
+    btn.textContent = "Set as MarkItDown Backend";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function copyMdSnippet() {
+  const code = `from openai import OpenAI\nfrom markitdown import MarkItDown\n\nclient = OpenAI(base_url="${mdEndpoint}", api_key="local")\nmd = MarkItDown(llm_client=client, llm_model="OvisOCR3-Ko")\nprint(md.convert("document.png").text_content)\n`;
+  await writeClipboard(code);
+  document.getElementById("mdStatusText").textContent = "Copied MarkItDown Python snippet!";
+}
+
+async function writeClipboard(text) {
+  if (window.__TAURI__?.clipboardManager?.writeText) {
+    await window.__TAURI__.clipboardManager.writeText(text);
+  } else {
+    await navigator.clipboard.writeText(text);
+  }
+}
+
+async function copyMd() {
+  const all = pages.map(p => p.markdown).filter(Boolean).join("\n\n---\n\n");
+  if (!all) return;
+  await writeClipboard(all);
+  document.getElementById("ocrMeta").textContent = `Copied Markdown (${all.length.toLocaleString()} chars)!`;
+}
+
+async function copyTableTsv() {
+  const p = pages[curIdx];
+  if (!p || !p.markdown) return;
+  const tmp = document.createElement("div");
+  tmp.innerHTML = p.markdown;
+  const tables = Array.from(tmp.querySelectorAll("table"));
+  if (!tables.length) {
+    document.getElementById("ocrMeta").textContent = "No HTML table on this page";
+    return;
+  }
+  const tsv = tables.map(tbl =>
+    Array.from(tbl.querySelectorAll("tr"))
+      .map(tr => Array.from(tr.querySelectorAll("th,td")).map(c => c.textContent.trim().replace(/\s+/g, " ")).join("\t"))
+      .join("\n")
+  ).join("\n\n");
+  await writeClipboard(tsv);
+  document.getElementById("ocrMeta").textContent = `Copied ${tables.length} table${tables.length > 1 ? "s" : ""} (Excel/Sheets TSV)!`;
+}
+
+function downloadMd() {
+  const all = pages.map(p => p.markdown).filter(Boolean).join("\n\n---\n\n");
+  if (!all) return;
+  const blob = new Blob([all], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${curFileName}.md`;
+  a.click();
+}
+</script>
+</body>
+</html>

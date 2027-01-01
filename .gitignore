@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+data/
+runs/
+preds/
+BENCH/
+.DS_Store
+*.jsonl
+!samples/*.jsonl
+
+apps/desktop/src-tauri/target/

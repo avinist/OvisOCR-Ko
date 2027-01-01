@@ -1,0 +1,22 @@
+[package]
+name = "ovisocr3-ko-desktop"
+version = "0.3.0"
+description = "Cross-platform desktop & menu-bar Korean OCR app powered by OvisOCR3-Ko (0.86B GGUF)"
+authors = ["avinist"]
+license = "Apache-2.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+tokio = { version = "1", features = ["full"] }
+base64 = "0.22"
+dirs = "5"
+futures-util = "0.3"

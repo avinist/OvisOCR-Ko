@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ovisocr-ko"
+version = "0.3.0"
+description = "Local single-pass Korean OCR CLI & drag-and-drop web UI powered by OvisOCR3-Ko (0.86B GGUF)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "avinist" }]
+keywords = ["ocr", "korean-ocr", "document-parsing", "markdown", "tables", "gguf", "llama-cpp"]
+dependencies = [
+    "huggingface-hub>=0.28",
+    "pillow>=10.0",
+    "pypdfium2>=4.30",
+]
+
+[project.scripts]
+ovisko = "ovisocr_ko.cli:main"
+ovisocr-ko = "ovisocr_ko.cli:main"
+
+[project.entry-points."markitdown.plugin"]
+ovisocr_ko = "ovisocr_ko.markitdown_plugin"
+
+[project.urls]
+Homepage = "https://huggingface.co/avinist/OvisOCR3-Ko"
+GGUF = "https://huggingface.co/avinist/OvisOCR3-Ko-GGUF"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ovisocr_ko"]

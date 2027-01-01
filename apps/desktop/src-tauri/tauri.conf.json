@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OvisKo",
+  "version": "0.3.0",
+  "identifier": "io.avinist.ovisko",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "OvisKo — Local Korean OCR",
+        "width": 1220,
+        "height": 820,
+        "minWidth": 820,
+        "minHeight": 580,
+        "resizable": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "msi", "nsis", "deb", "appimage"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Productivity",
+    "shortDescription": "Local 0.86B single-pass Korean OCR & document parser",
+    "longDescription": "Drag-and-drop Korean PDF/image OCR and menu-bar screenshot capture powered locally by OvisOCR3-Ko (0.86B GGUF).",
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer/nsis-hooks.nsh"
+      }
+    }
+  }
+}

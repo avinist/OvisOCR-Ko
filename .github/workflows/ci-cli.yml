@@ -1,0 +1,25 @@
+name: CLI Package CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Run unit tests & CLI smoke checks across OSes
+        run: |
+          uv run --reinstall-package ovisocr-ko --with pytest pytest -q
+          uvx --from . ovisko --version
+          uvx --from . ovisocr-ko --version
+          uvx --from . ovisko --help
+          uvx --from . ovisko download --dry-run --json
+          uvx --from . ovisko serve --dry-run --json
+          uvx --from . ovisko setup-markitdown --dry-run --json
